@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BreezyVoice Local Studio</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-subtle: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 700;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-subtle);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .status-pill.ready .status-dot { background: var(--success); }
+    .status-pill.error .status-dot { background: var(--danger); }
+    .status-pill.loading .status-dot {
+      background: var(--warn);
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    /* Layout */
+    .grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .card + .card { margin-top: 20px; }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+    }
+    .step-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    /* Buttons */
+    button, .btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      padding: 8px 13px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+    button:hover:not(:disabled), .btn:hover { background: var(--surface-soft); border-color: var(--border-strong); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+    .btn-danger {
+      color: var(--danger);
+      border-color: transparent;
+      background: transparent;
+      padding: 6px 8px;
+    }
+    .btn-danger:hover:not(:disabled) { background: var(--danger-soft); border-color: #fecaca; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-lg { padding: 12px 20px; font-size: 15px; border-radius: 11px; }
+
+    /* Voice list */
+    .voice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+      margin-bottom: 16px;
+    }
+    .voice-item {
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      background: var(--surface);
+    }
+    .voice-item:hover { border-color: var(--border-strong); background: var(--surface-soft); }
+    .voice-item.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .voice-meta { min-width: 0; flex: 1; }
+    .voice-name {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .voice-sub {
+      font-size: 12px;
+      color: var(--text-subtle);
+      margin-top: 2px;
+    }
+
+    /* Form elements */
+    label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    input[type="text"], textarea, select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--text);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    input[type="text"]:focus, textarea:focus, select:focus {
+      background: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    textarea { resize: vertical; min-height: 92px; }
+    audio { width: 100%; height: 38px; margin-top: 6px; }
+
+    .selected-box {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .muted { font-size: 12px; color: var(--text-subtle); }
+
+    /* Chips */
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+    .chip {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+
+    /* Hints */
+    details.hint {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+    details.hint summary { cursor: pointer; font-weight: 600; }
+    details.hint code {
+      background: #e2e8f0;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+
+    /* Controls bar */
+    .synth-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .threads-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .threads-control select {
+      width: auto;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+
+    /* Output card */
+    .latest-output {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--success-soft);
+      border: 1px solid #a7f3d0;
+    }
+    .latest-output .title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #065f46;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .latest-output .meta {
+      font-size: 12px;
+      color: #047857;
+      margin-top: 4px;
+    }
+
+    /* History */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .history-item {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px;
+      background: var(--surface-soft);
+    }
+    .history-text {
+      font-size: 13.5px;
+      font-weight: 500;
+      margin: 4px 0 6px;
+      word-break: break-word;
+    }
+    .history-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-subtle);
+    }
+    .empty {
+      text-align: center;
+      color: var(--text-subtle);
+      font-size: 13px;
+      padding: 20px 10px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface-soft);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin: 14px 0;
+    }
+    .tab {
+      border: none;
+      background: transparent;
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .tab.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .recorder-box {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      background: var(--surface-soft);
+    }
+    .rec-timer {
+      font-variant-numeric: tabular-nums;
+      font-size: 26px;
+      font-weight: 700;
+      margin: 6px 0 10px;
+    }
+    .rec-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--danger);
+      margin-right: 6px;
+      animation: pulse 1s infinite;
+    }
+
+    .dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 12px;
+      padding: 22px 16px;
+      text-align: center;
+      background: var(--surface-soft);
+      cursor: pointer;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .tip-box {
+      margin-top: 12px;
+      background: var(--primary-soft);
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 12px;
+    }
+    .field { margin-top: 14px; }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { background: var(--danger); }
+    .toast.success { background: var(--success); }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    .spinner.dark {
+      border-color: rgba(15, 23, 42, 0.15);
+      border-top-color: var(--primary);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">B</div>
+        <div>
+          <h1>BreezyVoice Local Studio</h1>
+          <p>台灣華語聲音複製 · 本地執行，音檔不離開你的 MacBook</p>
+        </div>
+      </div>
+      <div id="statusPill" class="status-pill loading">
+        <span class="status-dot"></span>
+        <span id="statusText">正在連線並載入模型…</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Voice management -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title"><span class="step-badge">1</span>選擇聲音範本</h2>
+          <button class="btn-primary btn-sm" id="openAddVoiceBtn">＋ 新增我的聲音</button>
+        </div>
+
+        <div id="voiceList" class="voice-list"></div>
+
+        <div class="selected-box" id="selectedVoiceBox">
+          <div class="row-between">
+            <strong id="selVoiceName" style="font-size:14px;">尚未選擇</strong>
+            <span id="selVoiceDuration" class="muted"></span>
+          </div>
+          <audio id="selVoiceAudio" controls preload="none"></audio>
+
+          <div class="field">
+            <div class="row-between" style="margin-bottom:6px;">
+              <label for="selVoiceTranscript" style="margin:0;">參考音檔逐字稿（越精準越像）</label>
+              <button class="btn-sm" id="transcribeSelBtn" type="button">✨ 自動轉錄</button>
+            </div>
+            <textarea id="selVoiceTranscript" style="min-height:76px;font-size:13px;" placeholder="輸入音檔中說的完整內容，或點「自動轉錄」用 Whisper 辨識後再微調"></textarea>
+            <div class="row-between" style="margin-top:8px;">
+              <span id="selVoiceHint" class="muted"></span>
+              <button class="btn-sm" id="saveTranscriptBtn" type="button">儲存逐字稿</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Synthesize & history -->
+      <div>
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title"><span class="step-badge">2</span>輸入要合成的文字</h2>
+            <span id="charCount" class="muted">0 字</span>
+          </div>
+
+          <textarea id="synthText" placeholder="輸入想讓 AI 用這個聲音唸出來的句子…例如：大家好，今天天氣真好！"></textarea>
+
+          <div class="chips">
+            <button class="chip" type="button" data-sample="大家好，這是我用自己的聲音在 MacBook 本地生成的測試語音！">問候測試</button>
+            <button class="chip" type="button" data-sample="今天天氣真好[:ㄏㄠ3]，我們一起去喝咖啡吧！">破音字注音範例</button>
+            <button class="chip" type="button" data-sample="這個 feature 的 API deploy 很順利，明天可以 demo 給大家看。">中英夾雜範例</button>
+          </div>
+
+          <details class="hint">
+            <summary>💡 注音修正小技巧（破音字唸錯時使用）</summary>
+            <div style="margin-top:6px;">
+              在容易唸錯的字後面加上 <code>[:注音聲調]</code>（1＝陰平、2＝陽平、3＝上聲、4＝去聲、5＝輕聲），例如：<code>今天天氣真好[:ㄏㄠ3]</code>、<code>銀行[:ㄏㄤ2]</code>、<code>重新[:ㄔㄨㄥ2]開始</code>。
+            </div>
+          </details>
+
+          <div class="synth-bar">
+            <div class="threads-control">
+              <label for="threadsSelect" style="margin:0;">CPU 執行緒</label>
+              <select id="threadsSelect"></select>
+            </div>
+            <button class="btn-primary btn-lg" id="synthBtn" type="button" disabled>
+              <span id="synthBtnText">生成語音</span>
+            </button>
+          </div>
+
+          <div id="latestOutput" class="latest-output" style="display:none;">
+            <div class="title">
+              <span>✅ 生成完成</span>
+              <a id="latestDownload" class="btn btn-sm" href="#" download>下載 WAV</a>
+            </div>
+            <div id="latestMeta" class="meta"></div>
+            <audio id="latestAudio" controls></audio>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">生成紀錄</h2>
+            <span id="historyCount" class="muted">0 筆</span>
+          </div>
+          <div id="historyList" class="history-list">
+            <div class="empty">還沒有生成紀錄，先試試看生成第一段語音吧！</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Voice Modal -->
+  <div id="addVoiceModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="row-between">
+        <h3 style="margin:0;font-size:17px;">新增我的聲音範本</h3>
+        <button id="closeModalBtn" type="button" class="btn-sm">✕</button>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" type="button" data-tab="record">🎙️ 直接錄音</button>
+        <button class="tab" type="button" data-tab="upload">📁 上傳音檔</button>
+      </div>
+
+      <div id="tabRecord">
+        <div class="recorder-box">
+          <div id="recStateLabel" class="muted">點擊開始錄音（建議 10～15 秒）</div>
+          <div id="recTimer" class="rec-timer">00:00</div>
+          <div style="display:flex;gap:8px;justify-content:center;">
+            <button id="recStartBtn" class="btn-primary" type="button">開始錄音</button>
+            <button id="recStopBtn" type="button" style="display:none;">停止錄音</button>
+          </div>
+        </div>
+        <div class="tip-box">
+          <strong>錄音小建議（可照著唸這段約 12 秒）：</strong><br/>
+          「今天天氣滿不錯的，我想測試看看在自己的電腦上複製聲音，希望聽起來自然、清楚，像我平常聊天的樣子。」
+        </div>
+      </div>
+
+      <div id="tabUpload" style="display:none;">
+        <div id="dropzone" class="dropzone">
+          <div style="font-size:24px;margin-bottom:6px;">📂</div>
+          <div style="font-weight:600;font-size:14px;">點擊選擇音檔，或拖曳到這裡</div>
+          <div class="muted" style="margin-top:4px;">支援 Mac 語音備忘錄 .m4a、.wav、.mp3、.webm、.ogg、.flac（後端會自動轉檔）</div>
+          <input id="fileInput" type="file" accept="audio/*,.m4a,.wav,.mp3,.webm,.ogg,.flac" style="display:none;" />
+        </div>
+        <div id="pickedFileName" class="muted" style="margin-top:8px;"></div>
+      </div>
+
+      <div id="newAudioPreviewBox" class="field" style="display:none;">
+        <label>音檔預覽</label>
+        <audio id="newAudioPreview" controls></audio>
+      </div>
+
+      <div class="field">
+        <label for="newVoiceName">範本名稱</label>
+        <input id="newVoiceName" type="text" placeholder="例如：我的聲音（自然聊天）" />
+      </div>
+
+      <div class="field">
+        <div class="row-between" style="margin-bottom:6px;">
+          <label for="newVoiceTranscript" style="margin:0;">逐字稿（強烈建議填寫，可先自動轉錄）</label>
+          <button id="transcribeNewBtn" class="btn-sm" type="button" disabled>✨ 自動轉錄</button>
+        </div>
+        <textarea id="newVoiceTranscript" style="min-height:76px;" placeholder="錄音或上傳後，可按「自動轉錄」用 Whisper 辨識成繁體中文，再檢查微調到一字不差。"></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <button id="cancelModalBtn" type="button">取消</button>
+        <button id="saveVoiceBtn" class="btn-primary" type="button" disabled>儲存並使用</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const state = {
+      voices: [],
+      selectedVoiceId: null,
+      history: [],
+      serverReady: false,
+      isSynthesizing: false,
+      synthTimer: null,
+      newAudioBlob: null,
+      newAudioFilename: "recording.webm",
+      mediaRecorder: null,
+      recStream: null,
+      recChunks: [],
+      recStartTime: 0,
+      recInterval: null,
+      threadsInitialized: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, type = "") {
+      const el = $("toast");
+      el.textContent = msg;
+      el.className = "toast show " + type;
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => { el.className = "toast"; }, 3200);
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function formatSec(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const mm = String(Math.floor(s / 60)).padStart(2, "0");
+      const ss = String(s % 60).padStart(2, "0");
+      return `${mm}:${ss}`;
+    }
+
+    async function fetchJSON(url, opts = {}) {
+      const res = await fetch(url, opts);
+      let data = {};
+      try { data = await res.json(); } catch {}
+      if (!res.ok) throw new Error(data.detail || `請求失敗 (${res.status})`);
+      return data;
+    }
+
+    // Status polling
+    async function pollStatus() {
+      try {
+        const s = await fetchJSON("/api/status");
+        const pill = $("statusPill");
+        const txt = $("statusText");
+        pill.className = `status-pill ${s.status}`;
+        if (s.status === "ready") {
+          state.serverReady = true;
+          txt.textContent = s.is_synthesizing ? "正在合成語音…" : `模型就緒 · ${s.device} (${s.threads} 執行緒)`;
+        } else if (s.status === "error") {
+          state.serverReady = false;
+          txt.textContent = s.message || "模型載入失敗";
+        } else {
+          state.serverReady = false;
+          txt.textContent = s.message || "正在載入模型…";
+        }
+
+        if (!state.threadsInitialized) {
+          const sel = $("threadsSelect");
+          sel.innerHTML = "";
+          const maxT = s.max_threads || 8;
+          for (let t = 1; t <= maxT; t++) {
+            const opt = document.createElement("option");
+            opt.value = t;
+            opt.textContent = `${t}${t === s.threads ? "（預設）" : ""}`;
+            if (t === s.threads) opt.selected = true;
+            sel.appendChild(opt);
+          }
+          state.threadsInitialized = true;
+        }
+        updateSynthButton();
+      } catch {
+        $("statusPill").className = "status-pill error";
+        $("statusText").textContent = "無法連線至本地伺服器";
+      }
+    }
+
+    function updateSynthButton() {
+      const btn = $("synthBtn");
+      const canRun = state.serverReady && !state.isSynthesizing && !!state.selectedVoiceId && $("synthText").value.trim().length > 0;
+      btn.disabled = !canRun;
+    }
+
+    // Voices
+    async function loadVoices(selectId = null) {
+      const data = await fetchJSON("/api/voices");
+      state.voices = data.voices || [];
+      if (selectId && state.voices.some(v => v.id === selectId)) {
+        state.selectedVoiceId = selectId;
+      } else if (!state.selectedVoiceId || !state.voices.some(v => v.id === state.selectedVoiceId)) {
+        state.selectedVoiceId = state.voices[0]?.id || null;
+      }
+      renderVoices();
+    }
+
+    function renderVoices() {
+      const list = $("voiceList");
+      list.innerHTML = "";
+      if (!state.voices.length) {
+        list.innerHTML = `<div class="empty">尚無聲音範本</div>`;
+        return;
+      }
+      for (const v of state.voices) {
+        const div = document.createElement("div");
+        div.className = "voice-item" + (v.id === state.selectedVoiceId ? " active" : "");
+        div.innerHTML = `
+          <div class="voice-meta">
+            <div class="voice-name">
+              <span>${escapeHtml(v.name)}</span>
+              ${v.is_builtin ? '<span class="tag">官方範例</span>' : ''}
+            </div>
+            <div class="voice-sub">${v.duration ? v.duration + " 秒" : ""}${v.created_at ? " · " + escapeHtml(v.created_at) : ""}</div>
+          </div>
+          ${v.is_builtin ? "" : `<button class="btn-danger btn-sm" type="button" title="刪除此範本">刪除</button>`}
+        `;
+        div.addEventListener("click", (e) => {
+          if (e.target.closest(".btn-danger")) return;
+          state.selectedVoiceId = v.id;
+          renderVoices();
+        });
+        const delBtn = div.querySelector(".btn-danger");
+        if (delBtn) {
+          delBtn.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            if (!confirm(`確定要刪除「${v.name}」嗎？`)) return;
+            try {
+              await fetchJSON(`/api/voices/${encodeURIComponent(v.id)}`, { method: "DELETE" });
+              showToast("已刪除聲音範本", "success");
+              await loadVoices();
+            } catch (err) {
+              showToast(err.message, "error");
+            }
+          });
+        }
+        list.appendChild(div);
+      }
+
+      const sel = state.voices.find(v => v.id === state.selectedVoiceId);
+      if (sel) {
+        $("selVoiceName").textContent = sel.name;
+        $("selVoiceDuration").textContent = sel.duration ? `${sel.duration} 秒` : "";
+        const audio = $("selVoiceAudio");
+        if (audio.dataset.src !== sel.audio_url) {
+          audio.src = sel.audio_url;
+          audio.dataset.src = sel.audio_url;
+        }
+        $("selVoiceTranscript").value = sel.transcription || "";
+        $("selVoiceTranscript").readOnly = !!sel.is_builtin;
+        $("saveTranscriptBtn").disabled = !!sel.is_builtin;
+        $("transcribeSelBtn").disabled = !!sel.is_builtin;
+        $("selVoiceHint").textContent = sel.is_builtin ? "官方範例為唯讀" : "修改後記得按儲存";
+      }
+      updateSynthButton();
+    }
+
+    $("saveTranscriptBtn").addEventListener("click", async () => {
+      const sel = state.voices.find(v => v.id === state.selectedVoiceId);
+      if (!sel || sel.is_builtin) return;
+      try {
+        await fetchJSON(`/api/voices/${encodeURIComponent(sel.id)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ transcription: $("selVoiceTranscript").value }),
+        });
+        sel.transcription = $("selVoiceTranscript").value.trim();
+        showToast("逐字稿已更新", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    $("transcribeSelBtn").addEventListener("click", async () => {
+      const sel = state.voices.find(v => v.id === state.selectedVoiceId);
+      if (!sel) return;
+      const btn = $("transcribeSelBtn");
+      btn.disabled = true;
+      btn.textContent = "轉錄中…";
+      try {
+        const fd = new FormData();
+        fd.append("voice_id", sel.id);
+        const data = await fetchJSON("/api/transcribe", { method: "POST", body: fd });
+        $("selVoiceTranscript").value = data.transcription || "";
+        showToast("轉錄完成，請檢查文字是否正確並按儲存", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = !!sel.is_builtin;
+        btn.textContent = "✨ 自動轉錄";
+      }
+    });
+
+    // History
+    async function loadHistory() {
+      const data = await fetchJSON("/api/history");
+      state.history = data.history || [];
+      renderHistory();
+    }
+
+    function renderHistory() {
+      $("historyCount").textContent = `${state.history.length} 筆`;
+      const container = $("historyList");
+      if (!state.history.length) {
+        container.innerHTML = `<div class="empty">還沒有生成紀錄，先試試看生成第一段語音吧！</div>`;
+        return;
+      }
+      container.innerHTML = "";
+      for (const item of state.history) {
+        const el = document.createElement("div");
+        el.className = "history-item";
+        el.innerHTML = `
+          <div class="row-between">
+            <span class="tag">${escapeHtml(item.voice_name)}</span>
+            <span class="muted">${escapeHtml(item.created_at)}</span>
+          </div>
+          <div class="history-text">${escapeHtml(item.text)}</div>
+          <audio controls preload="none" src="${escapeHtml(item.audio_url)}"></audio>
+          <div class="history-meta" style="margin-top:6px;">
+            <span>長度 ${item.duration}s · 耗時 ${item.elapsed_sec}s${item.threads ? ` · ${item.threads} 執行緒` : ""}</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-sm" type="button" data-action="reuse">套用文字</button>
+              <a class="btn btn-sm" href="${escapeHtml(item.audio_url)}?download=1" download>下載</a>
+              <button class="btn-danger btn-sm" type="button" data-action="delete">刪除</button>
+            </div>
+          </div>
+        `;
+        el.querySelector('[data-action="reuse"]').addEventListener("click", () => {
+          $("synthText").value = item.text;
+          $("charCount").textContent = `${item.text.length} 字`;
+          updateSynthButton();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+        el.querySelector('[data-action="delete"]').addEventListener("click", async () => {
+          if (!confirm("確定要刪除這筆紀錄？")) return;
+          try {
+            await fetchJSON(`/api/history/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+            await loadHistory();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+        container.appendChild(el);
+      }
+    }
+
+    // Synthesize
+    $("synthText").addEventListener("input", () => {
+      $("charCount").textContent = `${$("synthText").value.length} 字`;
+      updateSynthButton();
+    });
+
+    document.querySelectorAll(".chip[data-sample]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const text = chip.getAttribute("data-sample");
+        $("synthText").value = text;
+        $("charCount").textContent = `${text.length} 字`;
+        updateSynthButton();
+      });
+    });
+
+    $("synthBtn").addEventListener("click", async () => {
+      if (state.isSynthesizing) return;
+      const text = $("synthText").value.trim();
+      if (!text || !state.selectedVoiceId) return;
+
+      state.isSynthesizing = true;
+      updateSynthButton();
+      const tStart = Date.now();
+      const btn = $("synthBtn");
+      btn.innerHTML = `<span class="spinner"></span><span id="synthBtnText">生成中 0s…</span>`;
+      state.synthTimer = setInterval(() => {
+        const sec = Math.floor((Date.now() - tStart) / 1000);
+        const span = $("synthBtnText");
+        if (span) span.textContent = `生成中 ${sec}s…`;
+      }, 500);
+
+      try {
+        const threads = parseInt($("threadsSelect").value, 10) || undefined;
+        const transcription = $("selVoiceTranscript").value.trim();
+        const data = await fetchJSON("/api/synthesize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            voice_id: state.selectedVoiceId,
+            text,
+            transcription: transcription || null,
+            threads,
+          }),
+        });
+        const item = data.item;
+        $("latestOutput").style.display = "block";
+        $("latestMeta").textContent = `音檔長度 ${item.duration} 秒 · 合成耗時 ${item.elapsed_sec} 秒 · ${item.threads} 執行緒`;
+        $("latestDownload").href = `${item.audio_url}?download=1`;
+        const audio = $("latestAudio");
+        audio.src = item.audio_url;
+        audio.play().catch(() => {});
+        showToast("語音生成完成！", "success");
+        await loadHistory();
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        clearInterval(state.synthTimer);
+        state.isSynthesizing = false;
+        btn.innerHTML = `<span id="synthBtnText">生成語音</span>`;
+        updateSynthButton();
+        pollStatus();
+      }
+    });
+
+    // Modal logic
+    function openModal() {
+      $("addVoiceModal").classList.add("open");
+      resetNewVoiceForm();
+    }
+    function closeModal() {
+      stopRecordingCleanup();
+      $("addVoiceModal").classList.remove("open");
+    }
+    function resetNewVoiceForm() {
+      state.newAudioBlob = null;
+      state.newAudioFilename = "recording.webm";
+      $("newAudioPreviewBox").style.display = "none";
+      $("newAudioPreview").src = "";
+      $("pickedFileName").textContent = "";
+      $("newVoiceName").value = "";
+      $("newVoiceTranscript").value = "";
+      $("fileInput").value = "";
+      $("recTimer").textContent = "00:00";
+      $("recStateLabel").innerHTML = "點擊開始錄音（建議 10～15 秒）";
+      $("recStartBtn").style.display = "inline-flex";
+      $("recStopBtn").style.display = "none";
+      updateNewVoiceButtons();
+    }
+    function updateNewVoiceButtons() {
+      const hasAudio = !!state.newAudioBlob;
+      $("transcribeNewBtn").disabled = !hasAudio;
+      $("saveVoiceBtn").disabled = !hasAudio || !$("newVoiceName").value.trim();
+    }
+    function setNewAudio(blob, filename) {
+      state.newAudioBlob = blob;
+      state.newAudioFilename = filename;
+      const url = URL.createObjectURL(blob);
+      $("newAudioPreview").src = url;
+      $("newAudioPreviewBox").style.display = "block";
+      updateNewVoiceButtons();
+    }
+
+    $("openAddVoiceBtn").addEventListener("click", openModal);
+    $("closeModalBtn").addEventListener("click", closeModal);
+    $("cancelModalBtn").addEventListener("click", closeModal);
+    $("newVoiceName").addEventListener("input", updateNewVoiceButtons);
+
+    document.querySelectorAll(".tab[data-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab[data-tab]").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        const mode = tab.dataset.tab;
+        $("tabRecord").style.display = mode === "record" ? "block" : "none";
+        $("tabUpload").style.display = mode === "upload" ? "block" : "none";
+      });
+    });
+
+    // Recording
+    function stopRecordingCleanup() {
+      clearInterval(state.recInterval);
+      if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
+        state.mediaRecorder.stop();
+      }
+      if (state.recStream) {
+        state.recStream.getTracks().forEach(t => t.stop());
+        state.recStream = null;
+      }
+    }
+
+    $("recStartBtn").addEventListener("click", async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("瀏覽器不支援錄音，請改用「上傳音檔」", "error");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.recStream = stream;
+        state.recChunks = [];
+        const mr = new MediaRecorder(stream);
+        state.mediaRecorder = mr;
+        mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.recChunks.push(e.data); };
+        mr.onstop = () => {
+          const blob = new Blob(state.recChunks, { type: mr.mimeType || "audio/webm" });
+          const ext = (mr.mimeType || "").includes("mp4") ? "mp4" : "webm";
+          setNewAudio(blob, `mic_recording.${ext}`);
+          $("recStateLabel").textContent = "錄音完成！可先試聽，不滿意可重錄";
+          $("recStartBtn").style.display = "inline-flex";
+          $("recStartBtn").textContent = "重新錄音";
+          $("recStopBtn").style.display = "none";
+          if (!$("newVoiceName").value.trim()) $("newVoiceName").value = "我的聲音";
+          updateNewVoiceButtons();
+        };
+        mr.start();
+        state.recStartTime = Date.now();
+        $("recTimer").textContent = "00:00";
+        $("recStateLabel").innerHTML = `<span class="rec-dot"></span>正在錄音中…`;
+        $("recStartBtn").style.display = "none";
+        $("recStopBtn").style.display = "inline-flex";
+        state.recInterval = setInterval(() => {
+          $("recTimer").textContent = formatSec((Date.now() - state.recStartTime) / 1000);
+        }, 250);
+      } catch (err) {
+        showToast("無法存取麥克風，請確認瀏覽器權限", "error");
+      }
+    });
+
+    $("recStopBtn").addEventListener("click", () => {
+      stopRecordingCleanup();
+    });
+
+    // Upload
+    const dz = $("dropzone");
+    const fi = $("fileInput");
+    dz.addEventListener("click", () => fi.click());
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (file) handlePickedFile(file);
+    });
+    fi.addEventListener("change", () => {
+      if (fi.files[0]) handlePickedFile(fi.files[0]);
+    });
+    function handlePickedFile(file) {
+      $("pickedFileName").textContent = `已選擇：${file.name}（${(file.size / 1024).toFixed(1)} KB）`;
+      setNewAudio(file, file.name);
+      if (!$("newVoiceName").value.trim()) {
+        $("newVoiceName").value = file.name.replace(/\.[^.]+$/, "") || "我的聲音";
+      }
+      updateNewVoiceButtons();
+    }
+
+    // Transcribe new audio
+    $("transcribeNewBtn").addEventListener("click", async () => {
+      if (!state.newAudioBlob) return;
+      const btn = $("transcribeNewBtn");
+      btn.disabled = true;
+      btn.textContent = "辨識中…（首次需下載 Whisper）";
+      try {
+        const fd = new FormData();
+        fd.append("audio", state.newAudioBlob, state.newAudioFilename);
+        const data = await fetchJSON("/api/transcribe", { method: "POST", body: fd });
+        $("newVoiceTranscript").value = data.transcription || "";
+        showToast("辨識完成！請確認文字與音檔一字不差", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = !state.newAudioBlob;
+        btn.textContent = "✨ 自動轉錄";
+      }
+    });
+
+    // Save new voice
+    $("saveVoiceBtn").addEventListener("click", async () => {
+      if (!state.newAudioBlob) return;
+      const name = $("newVoiceName").value.trim();
+      if (!name) return;
+      const btn = $("saveVoiceBtn");
+      btn.disabled = true;
+      btn.textContent = "處理與轉檔中…";
+      try {
+        const fd = new FormData();
+        fd.append("name", name);
+        fd.append("transcription", $("newVoiceTranscript").value.trim());
+        fd.append("audio", state.newAudioBlob, state.newAudioFilename);
+        const data = await fetchJSON("/api/voices", { method: "POST", body: fd });
+        showToast(`已新增聲音範本「${name}」`, "success");
+        closeModal();
+        await loadVoices(data.voice.id);
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.textContent = "儲存並使用";
+        updateNewVoiceButtons();
+      }
+    });
+
+    // Init
+    (async function init() {
+      await Promise.all([pollStatus(), loadVoices(), loadHistory()]);
+      setInterval(pollStatus, 3000);
+    })();
+  </script>
+</body>
+</html>

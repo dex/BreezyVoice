@@ -26,9 +26,27 @@ try:
     import ttsfrd
     use_ttsfrd = True
 except ImportError:
-    print("failed to import ttsfrd, use WeTextProcessing instead")
-    from tn.chinese.normalizer import Normalizer as ZhNormalizer
-    from tn.english.normalizer import Normalizer as EnNormalizer
+    try:
+        print("failed to import ttsfrd, use WeTextProcessing instead")
+        from tn.chinese.normalizer import Normalizer as ZhNormalizer
+        from tn.english.normalizer import Normalizer as EnNormalizer
+    except ImportError:
+        print("failed to import WeTextProcessing, use wetext instead")
+        from wetext import Normalizer as _WeTextNormalizer
+
+        class ZhNormalizer:
+            def __init__(self, remove_erhua=False, full_to_half=False):
+                self._normalizer = _WeTextNormalizer(lang='zh', operator='tn', remove_erhua=remove_erhua, full_to_half=full_to_half)
+
+            def normalize(self, text):
+                return self._normalizer.normalize(text)
+
+        class EnNormalizer:
+            def __init__(self):
+                self._normalizer = _WeTextNormalizer(lang='en', operator='tn')
+
+            def normalize(self, text):
+                return self._normalizer.normalize(text)
     use_ttsfrd = False
 from cosyvoice.utils.frontend_utils import contains_chinese, replace_blank, replace_corner_mark, remove_bracket, spell_out_number, split_paragraph
 

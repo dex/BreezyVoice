@@ -1,0 +1,20 @@
+# Python virtual environment & cache
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# Personal voice recordings & metadata (DO NOT COMMIT)
+saved_voices/
+
+# Generated audio outputs & temporary files
+results/*
+!results/.gitkeep
+
+# Local env overrides
+.env
+.env.local
