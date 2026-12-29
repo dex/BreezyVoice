@@ -15,6 +15,9 @@ saved_voices/
 results/*
 !results/.gitkeep
 
+# Downloaded model weights
+G2PWModel/
+
 # Local env overrides
 .env
 .env.local

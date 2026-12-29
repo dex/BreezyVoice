@@ -1,5 +1,6 @@
 import json
 import os
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 import re
 import subprocess
 import sys
@@ -15,6 +16,7 @@ import numpy as np
 import opencc
 import soundfile as sf
 import torch
+import torchaudio
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -23,7 +25,8 @@ from pydantic import BaseModel
 ROOT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT_DIR))
 
-from single_inference import CustomCosyVoice, single_inference  # noqa: E402
+from cosyvoice.utils.file_utils import load_wav  # noqa: E402
+from single_inference import CustomCosyVoice, get_bopomofo_rare  # noqa: E402
 from g2pw import G2PWConverter  # noqa: E402
 
 # single_inference sets num_threads=1 on import; default to 4 (P-cores) on Apple Silicon
@@ -32,12 +35,13 @@ torch.set_num_threads(DEFAULT_THREADS)
 
 STATIC_DIR = ROOT_DIR / "static"
 SAVED_VOICES_DIR = ROOT_DIR / "saved_voices"
+PROMPT_CACHE_DIR = SAVED_VOICES_DIR / ".cache"
 VOICES_META_FILE = SAVED_VOICES_DIR / "voices.json"
 HISTORY_DIR = ROOT_DIR / "results" / "history"
 HISTORY_META_FILE = HISTORY_DIR / "history.json"
 TMP_DIR = ROOT_DIR / "results" / "tmp"
 
-for d in (STATIC_DIR, SAVED_VOICES_DIR, HISTORY_DIR, TMP_DIR):
+for d in (STATIC_DIR, SAVED_VOICES_DIR, PROMPT_CACHE_DIR, HISTORY_DIR, TMP_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 BUILTIN_VOICE_ID = "builtin-example"
@@ -146,10 +150,57 @@ class AppState:
         self.data_lock = threading.Lock()
         self.threads: int = DEFAULT_THREADS
         self.is_synthesizing: bool = False
+        self.device_label: str = "CPU"
+        self.prompt_cache: dict = {}
         try:
             self.opencc = opencc.OpenCC("s2twp")
         except Exception:
             self.opencc = opencc.OpenCC("s2t")
+
+    def _warmup_mps(self, cv: CustomCosyVoice) -> None:
+        """Run a tiny dummy pass so Apple Silicon Metal shaders compile at startup."""
+        try:
+            t_w = time.time()
+            self.message = "正在暖機 Apple Silicon GPU（MPS Shader 編譯）..."
+            dev = cv.model.device
+            dummy_text = torch.tensor([[100, 101, 102]], dtype=torch.int32, device=dev)
+            dummy_text_len = torch.tensor([3], dtype=torch.int32, device=dev)
+            dummy_pt = torch.tensor([[100, 101]], dtype=torch.int32, device=dev)
+            dummy_pt_len = torch.tensor([2], dtype=torch.int32, device=dev)
+            dummy_st = torch.tensor([[10, 11, 12, 13, 14]], dtype=torch.int32, device=dev)
+            dummy_st_len = torch.tensor([5], dtype=torch.int32, device=dev)
+            dummy_feat = torch.zeros((1, 8, 80), dtype=torch.float32, device=dev)
+            dummy_feat_len = torch.tensor([8], dtype=torch.int32, device=dev)
+            dummy_emb = torch.ones((1, 192), dtype=torch.float32, device=dev)
+            with torch.inference_mode():
+                tok = cv.model.llm.inference(
+                    text=dummy_text,
+                    text_len=dummy_text_len,
+                    prompt_text=dummy_pt,
+                    prompt_text_len=dummy_pt_len,
+                    prompt_speech_token=dummy_st,
+                    prompt_speech_token_len=dummy_st_len,
+                    embedding=dummy_emb,
+                    beam_size=1,
+                    sampling=25,
+                    max_token_text_ratio=3,
+                    min_token_text_ratio=1,
+                )
+                if tok.size(1) > 0:
+                    _ = cv.model.flow.inference(
+                        token=tok,
+                        token_len=torch.tensor([tok.size(1)], dtype=torch.int32, device=dev),
+                        prompt_token=dummy_st,
+                        prompt_token_len=dummy_st_len,
+                        prompt_feat=dummy_feat,
+                        prompt_feat_len=dummy_feat_len,
+                        embedding=dummy_emb,
+                    )
+            torch.mps.synchronize()
+            torch.mps.empty_cache()
+            print(f"[BreezyVoice WebUI] MPS 暖機完成（{time.time() - t_w:.1f}s）", flush=True)
+        except Exception as e:
+            print(f"[BreezyVoice WebUI] MPS 暖機略過：{e}", flush=True)
 
     def load_models(self) -> None:
         try:
@@ -157,12 +208,18 @@ class AppState:
             self.status = "loading"
             self.message = "正在載入 BreezyVoice-300M 語音模型..."
             cv = CustomCosyVoice(MODEL_ID)
+            dev_type = cv.model.device.type
+            self.device_label = "MPS GPU" if dev_type == "mps" else ("CUDA GPU" if dev_type == "cuda" else "CPU")
             self.message = "正在載入 g2pw 注音轉換模型..."
             g2p = G2PWConverter()
+            # g2pw treats num_workers=0 as falsy in __init__; override directly to avoid spawning macOS subprocesses on every call
+            g2p.num_workers = 0
+            if dev_type == "mps":
+                self._warmup_mps(cv)
             self.cosyvoice = cv
             self.bopomofo_converter = g2p
             self.status = "ready"
-            self.message = f"模型就緒（載入耗時 {time.time() - t0:.1f} 秒）"
+            self.message = f"模型就緒（{self.device_label}，載入耗時 {time.time() - t0:.1f} 秒）"
             print(f"[BreezyVoice WebUI] {self.message}", flush=True)
         except Exception as e:
             self.status = "error"
@@ -237,7 +294,8 @@ def api_status():
         "max_threads": os.cpu_count() or 4,
         "is_synthesizing": state.is_synthesizing,
         "mps_available": bool(torch.backends.mps.is_available()),
-        "device": "CPU",
+        "device": state.device_label,
+        "cached_voices": len(state.prompt_cache),
     }
 
 
@@ -325,6 +383,8 @@ def api_update_voice(voice_id: str, payload: VoiceUpdate):
         if found is None:
             raise HTTPException(status_code=404, detail="找不到此聲音範本")
         save_json_list(VOICES_META_FILE, voices)
+    state.prompt_cache.pop(voice_id, None)
+    (PROMPT_CACHE_DIR / f"{voice_id}.pt").unlink(missing_ok=True)
     return {
         "voice": {
             **found,
@@ -346,6 +406,8 @@ def api_delete_voice(voice_id: str):
             raise HTTPException(status_code=404, detail="找不到此聲音範本")
         save_json_list(VOICES_META_FILE, new_voices)
     (SAVED_VOICES_DIR / f"{voice_id}.wav").unlink(missing_ok=True)
+    state.prompt_cache.pop(voice_id, None)
+    (PROMPT_CACHE_DIR / f"{voice_id}.pt").unlink(missing_ok=True)
     return {"ok": True}
 
 
@@ -402,6 +464,95 @@ async def api_transcribe(
         wav_16k.unlink(missing_ok=True)
 
 
+def get_or_build_prompt_features(
+    voice_id: str, wav_path: Path, cleaned_transcription: str
+) -> tuple[dict, bool]:
+    """Return cached prompt features (voice embedding, speech tokens, mel, prompt text tokens)."""
+    st = wav_path.stat()
+    fingerprint = (st.st_mtime_ns, st.st_size, cleaned_transcription)
+
+    cached = state.prompt_cache.get(voice_id)
+    if cached and cached.get("fingerprint") == fingerprint:
+        return cached["features"], True
+
+    disk_cache = PROMPT_CACHE_DIR / f"{voice_id}.pt"
+    if disk_cache.exists():
+        try:
+            loaded = torch.load(str(disk_cache), map_location="cpu")
+            if loaded.get("fingerprint") == fingerprint and isinstance(loaded.get("features"), dict):
+                state.prompt_cache[voice_id] = loaded
+                return loaded["features"], True
+        except Exception as e:
+            print(f"[BreezyVoice WebUI] 忽略失效磁碟快取 {disk_cache.name}：{e}", flush=True)
+
+    cv = state.cosyvoice
+    g2p = state.bopomofo_converter
+    prompt_speech_16k = load_wav(str(wav_path), 16000)
+    prompt_norm = cv.frontend.text_normalize_new(cleaned_transcription, split=False)
+    prompt_bopo = get_bopomofo_rare(prompt_norm, g2p)
+    prompt_text_token, prompt_text_token_len = cv.frontend._extract_text_token(prompt_bopo)
+    prompt_speech_22050 = torchaudio.transforms.Resample(orig_freq=16000, new_freq=22050)(prompt_speech_16k)
+    speech_feat, speech_feat_len = cv.frontend._extract_speech_feat(prompt_speech_22050)
+    speech_token, speech_token_len = cv.frontend._extract_speech_token(prompt_speech_16k)
+    embedding = cv.frontend._extract_spk_embedding(prompt_speech_16k)
+
+    features = {
+        "prompt_text_bopo": prompt_bopo,
+        "prompt_text": prompt_text_token.detach().cpu(),
+        "prompt_text_len": prompt_text_token_len.detach().cpu(),
+        "speech_token": speech_token.detach().cpu(),
+        "speech_token_len": speech_token_len.detach().cpu(),
+        "speech_feat": speech_feat.detach().cpu(),
+        "speech_feat_len": speech_feat_len.detach().cpu(),
+        "embedding": embedding.detach().cpu(),
+    }
+    record = {"fingerprint": fingerprint, "features": features}
+    state.prompt_cache[voice_id] = record
+    try:
+        tmp_pt = disk_cache.with_suffix(".pt.tmp")
+        torch.save(record, str(tmp_pt))
+        tmp_pt.replace(disk_cache)
+    except Exception as e:
+        print(f"[BreezyVoice WebUI] 寫入磁碟快取略過：{e}", flush=True)
+    return features, False
+
+
+def synthesize_with_cached_prompt(text: str, prompt_features: dict, output_path: Path) -> None:
+    cv = state.cosyvoice
+    g2p = state.bopomofo_converter
+    content_norm = cv.frontend.text_normalize_new(text, split=False)
+    content_bopo = get_bopomofo_rare(content_norm, g2p)
+    print("Content to be synthesized:", content_bopo, flush=True)
+
+    tts_speeches = []
+    for sentence in re.split(r"(?<=[？！。.?!])\s*", content_bopo):
+        if not sentence:
+            continue
+        print("Synthesizing:", sentence, flush=True)
+        tts_text_token, tts_text_token_len = cv.frontend._extract_text_token(sentence)
+        model_input = {
+            "text": tts_text_token,
+            "text_len": tts_text_token_len,
+            "prompt_text": prompt_features["prompt_text"].clone(),
+            "prompt_text_len": prompt_features["prompt_text_len"].clone(),
+            "llm_prompt_speech_token": prompt_features["speech_token"].clone(),
+            "llm_prompt_speech_token_len": prompt_features["speech_token_len"].clone(),
+            "flow_prompt_speech_token": prompt_features["speech_token"].clone(),
+            "flow_prompt_speech_token_len": prompt_features["speech_token_len"].clone(),
+            "prompt_speech_feat": prompt_features["speech_feat"].clone(),
+            "prompt_speech_feat_len": prompt_features["speech_feat_len"].clone(),
+            "llm_embedding": prompt_features["embedding"].clone(),
+            "flow_embedding": prompt_features["embedding"].clone(),
+        }
+        model_output = cv.model.inference(**model_input)
+        tts_speeches.append(model_output["tts_speech"])
+
+    if not tts_speeches:
+        raise ValueError("沒有可合成的有效文字內容")
+    waveform = torch.concat(tts_speeches, dim=1)
+    torchaudio.save(str(output_path), waveform, 22050)
+
+
 class SynthesizeRequest(BaseModel):
     voice_id: str
     text: str
@@ -450,18 +601,25 @@ def api_synthesize(payload: SynthesizeRequest):
 
         used_transcription = clean_text_for_tts(used_transcription, ensure_end_punct=False)
         t0 = time.time()
-        print(f"[BreezyVoice WebUI] 開始合成：{item_id} (voice={voice['name']}, threads={state.threads}, text={text[:40]})", flush=True)
-        single_inference(
-            speaker_prompt_audio_path=str(wav_path),
-            content_to_synthesize=text,
-            output_path=str(out_path),
-            cosyvoice=state.cosyvoice,
-            bopomofo_converter=state.bopomofo_converter,
-            speaker_prompt_text_transcription=used_transcription,
+        print(
+            f"[BreezyVoice WebUI] 開始合成：{item_id} "
+            f"(voice={voice['name']}, device={state.device_label}, threads={state.threads}, text={text[:40]})",
+            flush=True,
         )
+        prompt_features, cache_hit = get_or_build_prompt_features(
+            voice["id"], wav_path, used_transcription
+        )
+        t_prep = round(time.time() - t0, 2)
+        t_inf0 = time.time()
+        synthesize_with_cached_prompt(text, prompt_features, out_path)
+        infer_sec = round(time.time() - t_inf0, 2)
         elapsed = round(time.time() - t0, 2)
         duration = get_audio_duration(out_path)
-        print(f"[BreezyVoice WebUI] 合成完成：{item_id} ({duration}s, 耗時 {elapsed}s)", flush=True)
+        print(
+            f"[BreezyVoice WebUI] 合成完成：{item_id} "
+            f"({duration}s, 總耗時 {elapsed}s | 特徵{'快取命中' if cache_hit else '首次計算'} {t_prep}s + 推論 {infer_sec}s)",
+            flush=True,
+        )
 
         entry = {
             "id": item_id,
@@ -470,6 +628,10 @@ def api_synthesize(payload: SynthesizeRequest):
             "text": text,
             "duration": duration,
             "elapsed_sec": elapsed,
+            "prompt_prep_sec": t_prep,
+            "infer_sec": infer_sec,
+            "cache_hit": cache_hit,
+            "device": state.device_label,
             "threads": state.threads,
             "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "audio_url": f"/api/history/{item_id}/audio",

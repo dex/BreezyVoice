@@ -11,7 +11,24 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import os
 import torch
+
+
+def resolve_devices():
+    """Select inference device for LLM/Flow and HiFT vocoder."""
+    pref = os.environ.get("BREEZYVOICE_DEVICE", "auto").strip().lower()
+    if pref == "cpu":
+        return torch.device("cpu"), torch.device("cpu")
+    if pref == "cuda" or (pref == "auto" and torch.cuda.is_available()):
+        if torch.cuda.is_available():
+            return torch.device("cuda"), torch.device("cuda")
+    if pref == "mps" or (pref == "auto" and torch.backends.mps.is_available()):
+        if torch.backends.mps.is_available():
+            # Keep HiFT vocoder on CPU to avoid MPS istft fallback issues while LLM & Flow run on Apple Silicon GPU.
+            return torch.device("mps"), torch.device("cpu")
+    return torch.device("cpu"), torch.device("cpu")
+
 
 class CosyVoiceModel:
 
@@ -19,18 +36,19 @@ class CosyVoiceModel:
                  llm: torch.nn.Module,
                  flow: torch.nn.Module,
                  hift: torch.nn.Module):
-        self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+        self.device, self.hift_device = resolve_devices()
         self.llm = llm
         self.flow = flow
         self.hift = hift
 
     def load(self, llm_model, flow_model, hift_model):
-        self.llm.load_state_dict(torch.load(llm_model, map_location=self.device))
+        self.llm.load_state_dict(torch.load(llm_model, map_location="cpu"))
         self.llm.to(self.device).eval()
-        self.flow.load_state_dict(torch.load(flow_model, map_location=self.device))
+        self.flow.load_state_dict(torch.load(flow_model, map_location="cpu"))
         self.flow.to(self.device).eval()
-        self.hift.load_state_dict(torch.load(hift_model, map_location=self.device))
-        self.hift.to(self.device).eval()
+        self.hift.load_state_dict(torch.load(hift_model, map_location="cpu"))
+        self.hift.to(self.hift_device).eval()
+        print(f"[CosyVoiceModel] loaded on device={self.device}, hift_device={self.hift_device}", flush=True)
 
     def inference(self, text, text_len, flow_embedding, llm_embedding=torch.zeros(0, 192),
                   prompt_text=torch.zeros(1, 0, dtype=torch.int32), prompt_text_len=torch.zeros(1, dtype=torch.int32),
@@ -55,6 +73,9 @@ class CosyVoiceModel:
                                       prompt_feat=prompt_speech_feat.to(self.device),
                                       prompt_feat_len=prompt_speech_feat_len.to(self.device),
                                       embedding=flow_embedding.to(self.device))
-        tts_speech = self.hift.inference(mel=tts_mel).cpu()
-        torch.cuda.empty_cache()
+        tts_speech = self.hift.inference(mel=tts_mel.to(self.hift_device)).cpu()
+        if self.device.type == "cuda":
+            torch.cuda.empty_cache()
+        elif self.device.type == "mps":
+            torch.mps.empty_cache()
         return {'tts_speech': tts_speech}

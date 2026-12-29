@@ -769,7 +769,7 @@
         pill.className = `status-pill ${s.status}`;
         if (s.status === "ready") {
           state.serverReady = true;
-          txt.textContent = s.is_synthesizing ? "正在合成語音…" : `模型就緒 · ${s.device} (${s.threads} 執行緒)`;
+          txt.textContent = s.is_synthesizing ? "正在合成語音…" : `模型就緒 · ${s.device}`;
         } else if (s.status === "error") {
           state.serverReady = false;
           txt.textContent = s.message || "模型載入失敗";
@@ -938,7 +938,7 @@
           <div class="history-text">${escapeHtml(item.text)}</div>
           <audio controls preload="none" src="${escapeHtml(item.audio_url)}"></audio>
           <div class="history-meta" style="margin-top:6px;">
-            <span>長度 ${item.duration}s · 耗時 ${item.elapsed_sec}s${item.threads ? ` · ${item.threads} 執行緒` : ""}</span>
+            <span>長度 ${item.duration}s · 耗時 ${item.elapsed_sec}s${item.device ? ` · ${escapeHtml(item.device)}` : ""}${item.cache_hit ? " · 快取命中" : ""}</span>
             <div style="display:flex;gap:6px;">
               <button class="btn-sm" type="button" data-action="reuse">套用文字</button>
               <a class="btn btn-sm" href="${escapeHtml(item.audio_url)}?download=1" download>下載</a>
@@ -1011,7 +1011,7 @@
         });
         const item = data.item;
         $("latestOutput").style.display = "block";
-        $("latestMeta").textContent = `音檔長度 ${item.duration} 秒 · 合成耗時 ${item.elapsed_sec} 秒 · ${item.threads} 執行緒`;
+        $("latestMeta").textContent = `音檔長度 ${item.duration} 秒 · 合成耗時 ${item.elapsed_sec} 秒 · ${item.device || "CPU"}${item.cache_hit ? "（特徵快取命中）" : "（首次建立特徵快取）"}`;
         $("latestDownload").href = `${item.audio_url}?download=1`;
         const audio = $("latestAudio");
         audio.src = item.audio_url;

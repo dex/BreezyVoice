@@ -3,6 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 export PYTHONUTF8=1
+export PYTORCH_ENABLE_MPS_FALLBACK=1
 
 PORT="${PORT:-8765}"
 URL="http://127.0.0.1:${PORT}"

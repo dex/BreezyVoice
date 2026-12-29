@@ -1,5 +1,6 @@
 import argparse
 import os
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 import sys
 import re
 from functools import partial
@@ -404,6 +405,7 @@ def main():
     cosyvoice = CustomCosyVoice(args.model_path)
 
     bopomofo_converter = G2PWConverter()
+    bopomofo_converter.num_workers = 0
 
     speaker_prompt_audio_path = args.speaker_prompt_audio_path
     content_to_synthesize = args.content_to_synthesize
